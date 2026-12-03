@@ -130,6 +130,13 @@ are gitignored; the examples are not. The tool keeps its own settings in
 
 ## Requirements
 
+`environment.yml` is the conda environment the work was run in:
+
+```
+conda env create -f environment.yml
+conda activate alphainterp
+```
+
 AlphaFold 3 and its weights are not distributed here, and running them is
 subject to DeepMind's terms. The borrowing work also needs Foldseek and ProstT5;
 the tool can download the structure databases itself.
