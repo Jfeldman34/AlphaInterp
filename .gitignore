@@ -1,0 +1,3 @@
+__pycache__/
+*.py[cod]
+third_party/alphafold3/src/alphafold3/constants/converters/*.pickle
