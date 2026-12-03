@@ -63,7 +63,7 @@ to the fold.
 ### 3. Borrowing Structure
 
 **Transplanting MSA-Encoded Structural Information in AlphaFold 3**<br>
-Jonathan Feldman, Jeffrey Skolnick. Forthcoming.
+Jonathan Feldman, Jennifer Luo, Jeffrey Skolnick. (Forthcoming)
 
 The first two papers proved that this exists. This one makes it useful. If the
 alignment carries structure, then a protein that has no good alignment of its
