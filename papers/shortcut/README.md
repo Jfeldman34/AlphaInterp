@@ -33,4 +33,24 @@ checkpoint B and returns what should enter the Pairformer in its place, so the
 saved representations from the first pass are the material the second pass
 intervenes with.
 
-Paths and settings come from `configs/alphafold.yaml`.
+## Configuration
+
+No path appears in any script. `configs/alphafold.yaml` holds the model, the
+databases and the AlphaFold 3 checkout; `configs/shortcut.yaml` holds this
+paper's inputs and outputs, cohort by cohort. Copy the tracked
+`.example.yaml` of each and fill it in. `code/_paths.py` resolves both, and
+merges them with the second winning, so a shell driver and a Python script
+read the same values.
+
+## Cohorts
+
+The targets are drawn from the PDB by `utils/sample_pbds.py`, which reads
+candidate id lists from `PDB_CATEGORY_DIR` — one list per category, named
+`multimers_novel`, `multimers_similar`, `monomers_novel` and
+`monomers_similar` — and keeps entries that are 100 to 800 residues, solved by
+X-ray crystallography at 4.5 angstroms or better, and of the right chain count
+for the category. It samples 500 per category and writes a reserve list, since
+a chain count from the API is provisional until the CIF is parsed at download
+time.
+
+Those candidate lists are data, not code, so they are not in this repository.
