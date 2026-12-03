@@ -177,20 +177,27 @@ def cmd_run(args):
     elif args.db2:
         same = args.db and str(resolve_db(args.db2)) == str(resolve_db(args.db))
         if same:
-            print("\nnote: --db2 is the same database as --db. One search keeps "
-                  "the best admissible\ndonor per target, so a target whose "
-                  "second search returns that same donor gets\none donor, not "
-                  "two. Which targets those were is reported below.",
-                  file=sys.stderr)
-        _, reg2_path = search.run_search(
-            cfg, query=args.targets, target_db=resolve_db(args.db2),
-            out=out / "donors_2.tsv", query_is_structure=args.structures,
-            query_seq_fasta=args.target_seq_fasta,
-            target_fasta=args.donor2_fasta or args.donor_fasta,
-            donor_depth_table=args.donor_depth_table,
-            json_glob=args.target_json_glob,
-            check_msa_overlap=args.check_msa_overlap,
-            require_identity=args.require_identity)
+            # same database: donor 2 is the next admissible hit of the first search
+            raw = out / "donors_1.tsv.raw.tsv"
+            if not raw.is_file():
+                sys.exit(f"--db2 equals --db, which takes donor 2 from the first "
+                         f"search's hits, but {raw} is missing.")
+            cfg["require_identity"] = args.require_identity
+            reg2_path, n2 = search.second_from_same_search(
+                cfg, raw, reg1,
+                args.target_seq_fasta if args.structures else args.targets,
+                args.donor_fasta, out / "donors_2.tsv.register.tsv")
+            print(f"\ndonor 2 from the same search: {n2} targets", file=sys.stderr)
+        else:
+            _, reg2_path = search.run_search(
+                cfg, query=args.targets, target_db=resolve_db(args.db2),
+                out=out / "donors_2.tsv", query_is_structure=args.structures,
+                query_seq_fasta=args.target_seq_fasta,
+                target_fasta=args.donor2_fasta or args.donor_fasta,
+                donor_depth_table=args.donor_depth_table,
+                json_glob=args.target_json_glob,
+                check_msa_overlap=args.check_msa_overlap,
+                require_identity=args.require_identity)
         reg2 = search.read_register(reg2_path)
         repeat = [t for t in reg1 if t in reg2 and reg2[t][0] == reg1[t][0]]
         both = sum(1 for t in reg1 if t in reg2 and reg2[t][0] != reg1[t][0])

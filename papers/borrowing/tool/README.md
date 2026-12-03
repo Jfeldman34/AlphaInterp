@@ -122,13 +122,12 @@ The register is the method. A donor aligned a few residues out of frame is
 worse than no alignment at all, so the structural alignment, not the choice of
 donor, is what a failed run usually comes down to.
 
-Which databases the two donors come from is entirely the caller's choice, as is
-whether there is a second donor at all. `--db2` may be a different database
-(what the experiments did: a general one and a viral one), the same database, or
-absent. One search keeps the best admissible donor per target, so when both
-searches hit the same database a target often gets the same donor twice; those
-targets are transplanted from one donor and named in the run's output rather
-than silently counted as two.
+Which databases the two donors come from is the caller's choice, as is whether
+there is a second donor at all. With `--db2` naming a different database (the
+viral experiments: Swiss-Prot, then BFVD), donor 2 is that search's best
+admissible hit. With `--db2` the same as `--db` (the cohort experiments), no
+second search is run: donor 2 is the next hit in the first search's ranking,
+after donor 1, that passes the same filters.
 
 The same holds for the alignments: `--donor2-msa-dir` and `--donor2-json-glob`
 exist for when donor 2's alignments live somewhere else, and fall back to donor

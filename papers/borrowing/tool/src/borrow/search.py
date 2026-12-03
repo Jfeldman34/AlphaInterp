@@ -141,3 +141,44 @@ def exclude_donors(src_register, used, dest):
             w.writerow(r)
             kept += 1
     return dest, kept
+
+
+def second_from_same_search(cfg, raw_path, reg1, query_fasta, donor_fasta, out_register):
+    """Donor 2 from the SAME search as donor 1: the next hit in Foldseek's ranking,
+    other than the target and donor 1, that passes the same filters (aligned
+    residues, identity). This is the paper's two-donor procedure.
+
+    Identity uses foldseek_register.percent_identity, the function that screened
+    donor 1. Without donor sequences it cannot be computed; such a hit is skipped
+    under require_identity and accepted unchecked otherwise, as in the search.
+    """
+    import importlib.util
+    import re
+    spec = importlib.util.spec_from_file_location("fr", register_script(cfg))
+    fr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fr)
+
+    def base(n):
+        return re.sub(r"\.(cif|pdb|mmcif|ent)(\.gz)?$", "", n.split()[0])
+
+    qseq = {base(k): v for k, v in fr.read_fasta(query_fasta).items()} if query_fasta else {}
+    dseq = {base(k): v for k, v in fr.read_fasta(donor_fasta).items()} if donor_fasta else {}
+    require = cfg.get("require_identity", False)
+    picked = {}
+    with open(raw_path) as fh:
+        for r in csv.DictReader(fh, delimiter="\t"):
+            q, t = base(r["query"]), base(r["target"])
+            if q in picked or q not in reg1 or t == q or t == reg1[q][0]:
+                continue
+            pairs = fr.parse_aln_to_register(r["qaln"], r["taln"],
+                                             int(r["qstart"]), int(r["tstart"]))
+            if len(pairs) < cfg["min_aligned"]:
+                continue
+            if q in qseq and t in dseq:
+                if fr.percent_identity(qseq[q], dseq[t]) > cfg["max_identity"]:
+                    continue
+            elif require:
+                continue
+            picked[q] = (t, pairs)
+    fr.write_register(out_register, {(q, t): p for q, (t, p) in picked.items()})
+    return out_register, len(picked)
