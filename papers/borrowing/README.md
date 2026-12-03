@@ -59,7 +59,7 @@ search. Each of the others needs information that has to be supplied:
 | filter | needs |
 |---|---|
 | aligned residues at least 30 | nothing; always applied |
-| sequence identity at most 0.195 | the donors' sequences, from `--donor-fasta`; without them donors pass unchecked unless `--require-identity` is set |
+| sequence identity at most 0.2 | the donors' sequences, from `--donor-fasta`; without them donors pass unchecked unless `--require-identity` is set |
 | alignment TM-score at least 0.5 | target structures and `--alignment-type 1` |
 | donor alignment at least 100 rows | the donor's depth, from `--donor-depth-table` |
 | no sequences shared between the two alignments | `--check-msa-overlap` |

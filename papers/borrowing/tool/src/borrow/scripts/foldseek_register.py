@@ -788,8 +788,8 @@ def main():
     s.add_argument("--max-seqs", type=int, default=1000)
     s.add_argument("--min-tm", type=float, default=0.5,
                    help="minimum alntmscore for an admissible donor")
-    s.add_argument("--max-identity", type=float, default=0.195,
-                   help="donor sequence identity ceiling; the paper's bound is 0.195")
+    s.add_argument("--max-identity", type=float, default=0.2,
+                   help="donor sequence identity ceiling; the paper's bound is 0.2")
     s.add_argument("--min-aligned", type=int, default=30)
     s.add_argument("--min-donor-depth", type=int, default=100,
                    help="donor MSA rows; a shallow donor has nothing to lend")

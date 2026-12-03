@@ -23,7 +23,7 @@ import yaml
 # search could not have found it. These are the paper's values.
 DEFAULTS = {
     "min_tm": 0.5,            # Foldseek alignment TM-score, donor vs target
-    "max_identity": 0.195,    # sequence identity ceiling over aligned columns
+    "max_identity": 0.2,      # sequence identity ceiling over aligned columns
     "min_aligned": 30,        # register pairs needed to be worth transplanting
     "min_donor_depth": 100,   # donor alignment rows; a shallow donor has nothing to lend
     "max_shared": 0,          # sequences the two alignments may share

@@ -27,7 +27,7 @@ def add_threshold_flags(p):
         "to the target and sequentially unrelated to it.")
     g.add_argument("--min-tm", type=float, help="minimum alignment TM-score (0.5)")
     g.add_argument("--max-identity", type=float,
-                   help="sequence identity ceiling over aligned columns (0.195)")
+                   help="sequence identity ceiling over aligned columns (0.2)")
     g.add_argument("--min-aligned", type=int, help="minimum register pairs (30)")
     g.add_argument("--min-donor-depth", type=int,
                    help="minimum rows in the donor's own alignment (100)")

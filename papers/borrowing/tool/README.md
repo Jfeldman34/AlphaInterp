@@ -107,7 +107,7 @@ directory, the AF3 checkout, the donor alignment location.
 
 | | default | applied |
 |---|---|---|
-| `--max-identity` | 0.195 | only with `--donor-fasta`, or every donor passes unchecked unless `--require-identity` |
+| `--max-identity` | 0.2 | only with `--donor-fasta`, or every donor passes unchecked unless `--require-identity` |
 | `--min-aligned` | 30 | always |
 | `--min-tm` | 0.5 | only with target structures and `--alignment-type 1` |
 | `--min-donor-depth` | 100 | only with `--donor-depth-table` |
