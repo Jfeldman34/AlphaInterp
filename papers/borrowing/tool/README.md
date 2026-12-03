@@ -17,12 +17,12 @@ papers; the analysis code for those is in `papers/`.
 1. **Search.** The target is searched against a structure database with
    Foldseek. From a sequence alone, ProstT5 predicts the 3Di string first, so no
    structure of the target is needed. From a structure, the coordinates are used.
-2. **Filter.** A donor is kept only if it is structurally close to the target
-   (TM-score at least 0.5 over at least 30 residues) and sequentially unrelated
-   to it (identity at most 0.195, no shared alignment rows), and only if its own
-   alignment is at least 100 rows deep. The rejections are printed with the
-   accepted donors, because counting only the successes would flatter every
-   number that follows.
+2. **Filter.** A donor must align over at least 30 residues. Four more
+   filters exist: an identity ceiling, a TM-score cutoff, a minimum donor
+   alignment depth and a no-shared-rows check. Each needs information that has
+   to be supplied, and each applies only when it is (see Settings). The
+   rejections are printed with the accepted donors, because counting only the
+   successes would flatter every number that follows.
 3. **Transplant.** Each row of the donor's alignment becomes a row of the
    target's, with every donor residue placed at the target column the structural
    alignment pairs it to. Everything else is a gap. The target's own sequence is
@@ -101,18 +101,17 @@ route.
 
 ## Settings
 
-Every threshold is a flag and every flag has the paper's value as its default,
-so a plain run reproduces the published filter. `~/.borrow/config.yaml` holds
-whatever should not be retyped: the ProstT5 directory, the AF3 checkout, the
-donor alignment location.
+Every threshold is a flag, with the paper's value as its default.
+`~/.borrow/config.yaml` holds whatever should not be retyped: the ProstT5
+directory, the AF3 checkout, the donor alignment location.
 
-| | default | |
+| | default | applied |
 |---|---|---|
-| `--min-tm` | 0.5 | donor must fold like the target |
-| `--max-identity` | 0.195 | donor must not be findable by sequence |
-| `--min-aligned` | 30 | register pairs worth transplanting |
-| `--min-donor-depth` | 100 | donor must have something to lend |
-| `--max-shared` | 0 | sequences the two alignments may share |
+| `--max-identity` | 0.195 | only with `--donor-fasta`, or every donor passes unchecked unless `--require-identity` |
+| `--min-aligned` | 30 | always |
+| `--min-tm` | 0.5 | only with target structures and `--alignment-type 1` |
+| `--min-donor-depth` | 100 | only with `--donor-depth-table` |
+| `--max-shared` | 0 | only with `--check-msa-overlap` |
 | `--alignment-type` | 2 | Foldseek 3Di + amino acid |
 | `--evalue` | 10.0 | |
 | `--max-seqs` | 1000 | |

@@ -51,20 +51,21 @@ included.
 
 ## What a donor has to satisfy
 
-A donor is admissible only if it is structurally close to the target and
-sequentially unrelated to it, so the target's own homology search could not
-have found it:
+A donor must be sequentially unrelated to the target, so the target's own
+homology search could not have found it, and it must align over enough of the
+target to be worth transplanting. Only the alignment-length check runs on every
+search. Each of the others needs information that has to be supplied:
 
-| | |
+| filter | needs |
 |---|---|
-| alignment TM-score | at least 0.5 |
-| sequence identity | at most 0.195 |
-| aligned residues | at least 30 |
-| donor alignment depth | at least 100 rows |
-| sequences shared between the two alignments | none |
+| aligned residues at least 30 | nothing; always applied |
+| sequence identity at most 0.195 | the donors' sequences, from `--donor-fasta`; without them donors pass unchecked unless `--require-identity` is set |
+| alignment TM-score at least 0.5 | target structures and `--alignment-type 1` |
+| donor alignment at least 100 rows | the donor's depth, from `--donor-depth-table` |
+| no sequences shared between the two alignments | `--check-msa-overlap` |
 
-These are the defaults in the tool, so a plain run applies the published
-filter.
+In the papers' sequence-only searches, the TM-score between target and donor was
+measured afterwards as a diagnostic. It was not used to choose donors.
 
 ## Note
 
