@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/alphainterp.png" alt="AlphaInterp" width="260">
+  <img src="assets/alphainterp.png" alt="AlphaInterp" width="600">
 </p>
 
 # AlphaInterp
