@@ -5,3 +5,5 @@ model_dir:   /path/to/af3_params      # AF3_MODEL_DIR    required: parameters ob
 db_dir:      /path/to/af3_databases   # AF3_DB_DIR       optional: only the data pipeline needs it
 feature_dir: /path/to/features        # AF3_FEATURE_DIR  required: one subdirectory per target with *data.json
 output_dir:  /path/to/structures      # AF3_OUTPUT_DIR   required: "_nomsa" is appended when AF3_EMPTY_MSA=1
+af3_dir:     third_party/alphafold3  # directory holding run_alphafold.py
+hmmer_bin:   /path/to/hmmer/bin      # omit if jackhmmer etc. are on PATH

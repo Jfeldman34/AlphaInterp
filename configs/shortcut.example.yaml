@@ -1,0 +1,45 @@
+# Copy to configs/shortcut.yaml and fill in. shortcut.yaml is not tracked by git.
+# Every value can be overridden for one run by the environment variable shown.
+
+# Per cohort: the full-MSA runs (with _nomsa/ beneath them), the experimental
+# CIFs, and the structures diffused from saved intermediates.
+cohorts:
+  novel:
+    reps:     /path/to/novel_monomer_structures     # AF3_REPS_MSA
+    exp:      /path/to/monomers_novel_filtered      # AF3_EXP_DIR
+    diffused: /path/to/diffused_monomers/novel      # AF3_DIFFUSED_DIR
+  similar:
+    reps:     /path/to/similar_monomer_structures
+    exp:      /path/to/monomers_similar_filtered
+    diffused: /path/to/diffused_monomers/similar
+  sabmark:
+    reps:     /path/to/sabmark_monomer_structures
+    exp:      /path/to/monomers_sabmark_filtered
+    diffused: /path/to/diffused_monomers/sabmark
+
+# Where experiments write
+anchors_dir:       /path/to/anchors            # ANCHORS_DIR
+interventions_dir: /path/to/interventions      # INTERVENTIONS_DIR
+msa_manip_dir:     /path/to/msa_manip          # MSA_MANIP_DIR
+
+# The control and shuffled arms af3_swap.py reads its hybrids from
+shuffle_reps:      /path/to/msa_shuffle_structures   # AF3_SHUF_ROOT
+
+# Diffusion from saved intermediate representations
+diffusion:
+  base: /path/to/features      # DIFF_BASE: one subdirectory per protein
+  out:  /path/to/diffused      # DIFF_OUT
+
+# SABmark transplantation
+sabmark:
+  alignments: /path/to/sabmark_reduced_similarity_alignments.csv  # SABMARK_ALIGNMENTS
+  reps:       /path/to/sabmark_nonredundant_structures            # SABMARK_REPS
+  diffused:   /path/to/diffused_cifs                              # SABMARK_DIFFUSED
+  out:        /path/to/msa_transplant_features                    # SABMARK_OUT
+  stats:      /path/to/msa_transplant_stats.csv                   # SABMARK_STATS
+
+# OpenStructure, for lDDT and TM scoring
+ost:
+  sif:       /path/to/open_structure.sif   # OST_SIF
+  bind:      /path/to/project_root         # OST_BIND
+  local_bin: /path/to/.local/bin           # OST_LOCALBIN
