@@ -3,3 +3,7 @@ __pycache__/
 third_party/alphafold3/src/alphafold3/constants/converters/*.pickle
 configs/alphafold.yaml
 configs/shortcut.yaml
+
+# borrowing tool build artifacts
+papers/borrowing/tool/src/*.egg-info/
+papers/borrowing/tool/**/__pycache__/
