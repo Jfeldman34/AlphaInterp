@@ -66,7 +66,7 @@ have found it:
 These are the defaults in the tool, so a plain run applies the published
 filter.
 
-## The limitation worth stating
+## Note
 
 The rows that get transplanted are the *donor's* alignment, so it has to exist
 already. Producing one from scratch means running AlphaFold 3's data pipeline
