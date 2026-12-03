@@ -11,7 +11,7 @@
 """Evoformer network."""
 
 import functools
-
+import os
 from alphafold3.common import base_config
 from alphafold3.model import feat_batch
 from alphafold3.model import features
@@ -284,6 +284,10 @@ class Evoformer(hk.Module):
           pair_mask=pair_mask,
           key=key,
       )
+      
+      checkpoint_a_pair = pair_activations.astype(jnp.float32)
+
+      
       pair_activations, key = self._embed_process_msa(
           msa_batch=batch.msa,
           pair_activations=pair_activations,
@@ -306,30 +310,66 @@ class Evoformer(hk.Module):
               prev['single'].astype(single_activations.dtype)
           )
       )
+      
+      checkpoint_b_pair = pair_activations.astype(jnp.float32)
+      checkpoint_b_single = single_activations.astype(jnp.float32)
+      # ---- causal intervention hook -------------------------------------
+      # pair_activations passes straight into pairformer_stack below, so
+      # replacing it here is exactly equivalent to replacing the tensor that
+      # enters the trunk. Inactive unless AF3_PAIR_HOOK is set.
+      _hook = os.environ.get("AF3_PAIR_HOOK")
+      if _hook:
+        import importlib
+        _dtype = pair_activations.dtype
+        _m, _f = _hook.rsplit(".", 1)
+        pair_activations = getattr(importlib.import_module(_m), _f)(
+            pair_activations, batch)
+        pair_activations = pair_activations.astype(_dtype)
+
+      num_pf_layers = self.config.pairformer.num_layer   # 48
+      _pair_buf = jnp.zeros([num_pf_layers, num_residues, num_residues,
+                             self.config.pair_channel], dtype=jnp.float32)
+      _attn_buf = jnp.zeros([num_pf_layers, 2, 4, num_residues, num_residues],
+                            dtype=jnp.float32)
+
+      # add alongside _pair_buf, _attn_buf:
+      _single_buf = jnp.zeros([num_pf_layers, num_residues, self.config.seq_channel],
+                              dtype=jnp.float32)
 
       def pairformer_fn(x):
         pairformer_iteration = modules.PairFormerIteration(
-            self.config.pairformer,
-            self.global_config,
-            with_single=True,
-            name='trunk_pairformer',
+            self.config.pairformer, self.global_config,
+            with_single=True, name='trunk_pairformer',
         )
-        pair_act, single_act = x
-        return pairformer_iteration(
-            act=pair_act,
-            single_act=single_act,
+        pair_act, single_act, block_idx, pair_buf, attn_buf, single_buf = x
+        pair_act, single_act, (bias1, bias2) = pairformer_iteration(
+            act=pair_act, single_act=single_act,
             pair_mask=pair_mask,
             seq_mask=batch.token_features.mask.astype(dtype),
+            return_bias=True,
         )
+        attn = jnp.stack([bias1, bias2], axis=0)
+        pair_buf = jax.lax.dynamic_update_slice(
+            pair_buf, pair_act.astype(jnp.float32)[None], (block_idx, 0, 0, 0))
+        attn_buf = jax.lax.dynamic_update_slice(
+            attn_buf, attn.astype(jnp.float32)[None], (block_idx, 0, 0, 0, 0))
+        single_buf = jax.lax.dynamic_update_slice(
+            single_buf, single_act.astype(jnp.float32)[None], (block_idx, 0, 0))
+        block_idx = block_idx + 1
+        return (pair_act, single_act, block_idx, pair_buf, attn_buf, single_buf)
 
       pairformer_stack = hk.experimental.layer_stack(
           self.config.pairformer.num_layer
       )(pairformer_fn)
 
-      pair_activations, single_activations = pairformer_stack(
-          (pair_activations, single_activations)
+      pair_activations, single_activations, _, full_pair_buf, full_attn_buf, full_single_buf = pairformer_stack(
+          (pair_activations, single_activations, jnp.int32(0), _pair_buf, _attn_buf, _single_buf)
       )
 
+      BLOCKS = jnp.arange(48)
+      pairformer_block_pair   = full_pair_buf[BLOCKS]
+      pairformer_block_attn   = full_attn_buf[BLOCKS]
+      pairformer_block_single = full_single_buf[BLOCKS]   # (n_blocks, L, seq_channel)
       assert pair_activations.shape == (
           num_residues,
           num_residues,
@@ -342,6 +382,12 @@ class Evoformer(hk.Module):
           'single': single_activations,
           'pair': pair_activations,
           'target_feat': target_feat,
+          'checkpoint_a_pair': checkpoint_a_pair,
+          'checkpoint_b_pair': checkpoint_b_pair,
+          'checkpoint_b_single': checkpoint_b_single,
+          'pairformer_block_pair': pairformer_block_pair,   # (15, L, L, 128)
+          'pairformer_block_attn': pairformer_block_attn,
+          'pairformer_block_single': pairformer_block_single,
       }
 
     return output

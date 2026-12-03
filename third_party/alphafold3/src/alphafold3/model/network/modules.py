@@ -196,7 +196,7 @@ class GridSelfAttention(hk.Module):
         name='output_projection',
     )(weighted_avg)
 
-  def __call__(self, act, pair_mask):
+  def __call__(self, act, pair_mask, return_bias=False):
     """Builds a module.
 
     Arguments:
@@ -216,7 +216,8 @@ class GridSelfAttention(hk.Module):
     nonbatched_bias = hm.Linear(
         self.config.num_head, use_bias=False, name='pair_bias_projection'
     )(act)
-    nonbatched_bias = jnp.transpose(nonbatched_bias, [2, 0, 1])
+    nonbatched_bias = jnp.transpose(nonbatched_bias, [2, 0, 1])   # (num_head, L, L)
+    _bias_out = nonbatched_bias   # capture before it's consumed
 
     num_residues = act.shape[0]
 
@@ -239,6 +240,8 @@ class GridSelfAttention(hk.Module):
     if self.transpose:
       act = jnp.swapaxes(act, -2, -3)
 
+    if return_bias:
+      return act, _bias_out
     return act
 
 
@@ -444,13 +447,7 @@ class PairFormerIteration(hk.Module):
     self.global_config = global_config
     self.with_single = with_single
 
-  def __call__(
-      self,
-      act,
-      pair_mask,
-      single_act=None,
-      seq_mask=None,
-  ):
+  def __call__(self, act, pair_mask, single_act=None, seq_mask=None, return_bias=False):
     """Build a single iteration of the pair former.
 
     Args:
@@ -477,19 +474,21 @@ class PairFormerIteration(hk.Module):
         name='triangle_multiplication_incoming',
     )(act, pair_mask)
 
-    act += GridSelfAttention(
+    act1, bias1 = GridSelfAttention(
         self.config.pair_attention,
         self.global_config,
         name='pair_attention1',
         transpose=False,
-    )(act, pair_mask)
+    )(act, pair_mask, return_bias=True)
+    act += act1
 
-    act += GridSelfAttention(
+    act2, bias2 = GridSelfAttention(
         self.config.pair_attention,
         self.global_config,
         name='pair_attention2',
         transpose=True,
-    )(act, pair_mask)
+    )(act, pair_mask, return_bias=True)
+    act += act2
 
     transition_block = TransitionBlock(
         self.config.pair_transition, self.global_config, name='pair_transition'
@@ -527,10 +526,13 @@ class PairFormerIteration(hk.Module):
           name='single_transition',
       )(single_act, broadcast_dim=None)
 
+      if return_bias:
+        return act, single_act, (bias1, bias2)
       return act, single_act
     else:
+      if return_bias:
+        return act, (bias1, bias2)
       return act
-
 
 class EvoformerIteration(hk.Module):
   """Single Iteration of Evoformer Main Stack."""

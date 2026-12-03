@@ -328,7 +328,11 @@ _NUM_RECYCLES = flags.DEFINE_integer(
     'num_recycles',
     10,
     'Number of recycles to use during inference.',
-    lower_bound=1,
+    # 0 is allowed: model.py computes num_iter = num_recycles + 1, so 0 gives a
+    # single embedder pass. Needed for causal interventions, where a Delta
+    # computed from the first pass must not be re-added to recycled
+    # representations that have already drifted.
+    lower_bound=0,
 )
 _NUM_DIFFUSION_SAMPLES = flags.DEFINE_integer(
     'num_diffusion_samples',
@@ -362,6 +366,15 @@ _SAVE_DISTOGRAM = flags.DEFINE_bool(
     'Whether to save the final distogram in the output. Note that the distogram'
     ' is a large float16 array: num_tokens * num_tokens * 64.',
 )
+
+_SAVE_INTERMEDIATES = flags.DEFINE_bool(
+    'save_intermediates',
+    False,
+    'Whether to save intermediate trunk embeddings (checkpoints A, B, C1, CN)'
+    ' and the per-iteration convergence trace.',
+)
+
+
 _FORCE_OUTPUT_DIR = flags.DEFINE_bool(
     'force_output_dir',
     False,
@@ -385,6 +398,7 @@ def make_model_config(
     num_recycles: int = 10,
     return_embeddings: bool = False,
     return_distogram: bool = False,
+    return_intermediates: bool = False,
 ) -> model.Model.Config:
   """Returns a model config with some defaults overridden."""
   config = model.Model.Config()
@@ -393,8 +407,9 @@ def make_model_config(
   )
   config.heads.diffusion.eval.num_samples = num_diffusion_samples
   config.num_recycles = num_recycles
-  config.return_embeddings = return_embeddings
+  config.return_embeddings = return_embeddings or return_intermediates
   config.return_distogram = return_distogram
+  config.return_intermediates = return_intermediates
   return config
 
 
@@ -479,6 +494,90 @@ class ModelRunner:
           :num_tokens, :num_tokens
       ].astype(np.float16)
     return embeddings or None
+    
+  
+  def extract_intermediates(
+      self, result: model.ModelResult, num_tokens: int
+  ) -> dict[str, np.ndarray] | None:
+    """Extracts intermediate trunk checkpoints from model outputs."""
+    keys = [
+        'checkpoint_a_pair',
+        'checkpoint_b_pair',
+        'checkpoint_b_single',
+        'checkpoint_c1_pair',
+        'checkpoint_c1_single',
+        'convergence_trace',
+        'pairformer_block_pair',
+        'pairformer_block_attn',                      # <-- new
+        'pairformer_block_single',
+        'checkpoint_c_pair_all',
+        'checkpoint_c_single_all',
+
+
+
+    ]
+    if not any(k in result for k in keys):
+      return None
+    intermediates = {}
+    if 'checkpoint_a_pair' in result:
+      intermediates['checkpoint_a_pair'] = (
+          result['checkpoint_a_pair'][:num_tokens, :num_tokens].astype(np.float16)
+      )
+    if 'checkpoint_b_pair' in result:
+      intermediates['checkpoint_b_pair'] = (
+          result['checkpoint_b_pair'][:num_tokens, :num_tokens].astype(np.float16)
+      )
+    if 'checkpoint_b_single' in result:
+      intermediates['checkpoint_b_single'] = (
+          result['checkpoint_b_single'][:num_tokens].astype(np.float16)
+      )
+    if 'checkpoint_c1_pair' in result:
+      intermediates['checkpoint_c1_pair'] = (
+          result['checkpoint_c1_pair'][:num_tokens, :num_tokens].astype(np.float16)
+      )
+    if 'checkpoint_c1_single' in result:
+      intermediates['checkpoint_c1_single'] = (
+          result['checkpoint_c1_single'][:num_tokens].astype(np.float16)
+      )
+    if 'pair_embeddings' in result:
+      intermediates['checkpoint_cn_pair'] = (
+          result['pair_embeddings'][:num_tokens, :num_tokens].astype(np.float16)
+      )
+    if 'single_embeddings' in result:
+      intermediates['checkpoint_cn_single'] = (
+          result['single_embeddings'][:num_tokens].astype(np.float16)
+      )
+    if 'pairformer_block_pair' in result:
+      intermediates['pairformer_block_pair'] = (
+          result['pairformer_block_pair'][:, :num_tokens, :num_tokens].astype(np.float16)
+      )
+    if 'pairformer_block_attn' in result:
+      intermediates['pairformer_block_attn'] = (
+          result['pairformer_block_attn'][:, :, :, :num_tokens, :num_tokens].astype(np.float16)
+      )
+    if 'convergence_trace' in result:
+      intermediates['convergence_trace'] = np.array(
+          result['convergence_trace'], dtype=np.float32
+      )
+    if 'pairformer_block_single' in result:
+      intermediates['pairformer_block_single'] = (
+          result['pairformer_block_single'][:, :num_tokens, :].astype(np.float16)
+      )
+    if 'checkpoint_c_pair_all' in result:
+      intermediates['checkpoint_c_pair_all'] = (
+          result['checkpoint_c_pair_all'][
+              :, :num_tokens, :num_tokens, :
+          ].astype(np.float16)
+      )
+  
+    if 'checkpoint_c_single_all' in result:
+      intermediates['checkpoint_c_single_all'] = (
+          result['checkpoint_c_single_all'][
+              :, :num_tokens, :
+          ].astype(np.float16)
+      )
+
+    return intermediates or None
 
   def extract_distogram(
       self, result: model.ModelResult, num_tokens: int
@@ -501,6 +600,8 @@ class ResultsForSeed:
       running the data pipeline - MSA and templates.
     embeddings: The final trunk single and pair embeddings, if requested.
     distogram: The token distance histogram, if requested.
+    intermediates: Intermediate trunk checkpoints (A, B, C1, CN) and
+      convergence trace, if requested.
   """
 
   seed: int
@@ -508,6 +609,7 @@ class ResultsForSeed:
   full_fold_input: folding_input.Input
   embeddings: dict[str, np.ndarray] | None = None
   distogram: np.ndarray | None = None
+  intermediates: dict[str, np.ndarray] | None = None
 
 
 def predict_structure(
@@ -563,6 +665,9 @@ def predict_structure(
     distogram = model_runner.extract_distogram(
         result=result, num_tokens=num_tokens
     )
+    intermediates = model_runner.extract_intermediates(
+        result=result, num_tokens=num_tokens
+    ) if model_runner._model_config.return_intermediates else None
     print(
         f'Extracting {len(inference_results)} inference samples with'
         f' seed {seed} took {time.time() - extract_structures:.2f} seconds.'
@@ -575,6 +680,7 @@ def predict_structure(
             full_fold_input=fold_input,
             embeddings=embeddings,
             distogram=distogram,
+            intermediates=intermediates,
         )
     )
   print(
@@ -638,6 +744,15 @@ def write_outputs(
           output_dir=embeddings_dir,
           name=f'{job_name}_seed-{seed}',
       )
+      
+    if intermediates := results_for_seed.intermediates:
+      intermediates_dir = os.path.join(output_dir, f'seed-{seed}_embeddings')
+      os.makedirs(intermediates_dir, exist_ok=True)
+      intermediates_path = os.path.join(
+          intermediates_dir, f'{job_name}_seed-{seed}_intermediates.npz'
+      )
+      with open(intermediates_path, 'wb') as f:
+        np.savez_compressed(f, **intermediates)
 
     if (distogram := results_for_seed.distogram) is not None:
       distogram_dir = os.path.join(output_dir, f'seed-{seed}_distogram')
@@ -952,16 +1067,17 @@ def main(_):
 
     print('Building model from scratch...')
     model_runner = ModelRunner(
-        config=make_model_config(
-            flash_attention_implementation=typing.cast(
-                tokamax.DotProductAttentionImplementation,
-                _FLASH_ATTENTION_IMPLEMENTATION.value,
+            config=make_model_config(
+                flash_attention_implementation=typing.cast(
+                    tokamax.DotProductAttentionImplementation,
+                    _FLASH_ATTENTION_IMPLEMENTATION.value,
+                ),
+                num_diffusion_samples=_NUM_DIFFUSION_SAMPLES.value,
+                num_recycles=_NUM_RECYCLES.value,
+                return_embeddings=_SAVE_EMBEDDINGS.value,
+                return_distogram=_SAVE_DISTOGRAM.value,
+                return_intermediates=_SAVE_INTERMEDIATES.value,
             ),
-            num_diffusion_samples=_NUM_DIFFUSION_SAMPLES.value,
-            num_recycles=_NUM_RECYCLES.value,
-            return_embeddings=_SAVE_EMBEDDINGS.value,
-            return_distogram=_SAVE_DISTOGRAM.value,
-        ),
         device=devices[_GPU_DEVICE.value],
         model_dir=pathlib.Path(MODEL_DIR.value),
     )

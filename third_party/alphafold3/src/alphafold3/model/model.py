@@ -49,7 +49,7 @@ class InferenceResult:
     predicted_structure: Predicted protein structure.
     numerical_data: Useful numerical data (scalars or arrays) to be saved at
       inference time.
-    metadata: Smaller numerical data (usually scalar) to be saved as inference
+    metadata: Smaller numerical data (usually scalar) to be saved in inference
       metadata.
     debug_outputs: Additional dict for debugging, e.g. raw outputs of a model
       forward pass.
@@ -228,6 +228,7 @@ class Model(hk.Module):
     num_recycles: int = 10
     return_embeddings: bool = False
     return_distogram: bool = False
+    return_intermediates: bool = False
 
   def __init__(self, config: Config, name: str = 'diffuser'):
     super().__init__(name=name)
@@ -260,14 +261,18 @@ class Model(hk.Module):
     )
     return sample
 
-  def __call__(
-      self, batch: features.BatchDict, key: jax.Array | None = None
-  ) -> ModelResult:
+  def __call__(self, batch, key=None, *, diffuse_reps=None, sample_config=None):
+    if diffuse_reps is not None:
+        b = feat_batch.Batch.from_data_dict(batch) if not isinstance(batch, feat_batch.Batch) else batch
+        tfeat = create_target_feat_embedding(
+            b, config=self.config.evoformer, global_config=self.global_config)
+        emb = {"pair": diffuse_reps["pair"], "single": diffuse_reps["single"],
+               "target_feat": tfeat}
+        return self._sample_diffusion(b, emb, sample_config=sample_config)
+    # ---- existing __call__ unchanged ----
     if key is None:
       key = hk.next_rng_key()
-
     batch = feat_batch.Batch.from_data_dict(batch)
-
     embedding_module = evoformer_network.Evoformer(
         self.config.evoformer, self.global_config
     )
@@ -277,8 +282,42 @@ class Model(hk.Module):
         global_config=self.global_config,
     )
 
-    def recycle_body(_, args):
-      prev, key = args
+    num_res = batch.num_res
+    num_iter = self.config.num_recycles + 1
+    _n_blocks = 48
+    _n_heads = 4
+    _zero_pair = jnp.zeros(
+        [num_res, num_res, self.config.evoformer.pair_channel],
+        dtype=jnp.float32,
+    )
+    _zero_single = jnp.zeros(
+        [num_res, self.config.evoformer.seq_channel], dtype=jnp.float32
+    )
+    _zero_trace = jnp.zeros([num_iter], dtype=jnp.float32)
+
+    # Save terminal pair/single representation from every recycle.
+    _zero_c_pair_all = jnp.zeros(
+        [num_iter, num_res, num_res, self.config.evoformer.pair_channel],
+        dtype=jnp.float32,
+    )
+    _zero_c_single_all = jnp.zeros(
+        [num_iter, num_res, self.config.evoformer.seq_channel],
+        dtype=jnp.float32,
+    )
+
+    _zero_blocks = jnp.zeros(
+        [_n_blocks, num_res, num_res, self.config.evoformer.pair_channel],
+        dtype=jnp.float32,
+    )
+    _zero_attn = jnp.zeros(
+        [_n_blocks, 2, _n_heads, num_res, num_res], dtype=jnp.float32
+    )
+    _zero_single_blocks = jnp.zeros(
+        [_n_blocks, num_res, self.config.evoformer.seq_channel], dtype=jnp.float32
+    )
+    
+    def recycle_body(i, args):
+      prev, key, c1_pair, c1_single, c_pair_all, c_single_all, a_pair, b_pair, b_single, block_pair, block_attn, block_single, conv_trace = args
       key, subkey = jax.random.split(key)
       embeddings = embedding_module(
           batch=batch,
@@ -288,26 +327,71 @@ class Model(hk.Module):
       )
       embeddings['pair'] = embeddings['pair'].astype(jnp.float32)
       embeddings['single'] = embeddings['single'].astype(jnp.float32)
-      return embeddings, key
 
-    num_res = batch.num_res
+      # Convergence norm: distance from previous iteration's pair repr
+      iter_conv_norm = jnp.linalg.norm(
+          embeddings['pair'] - prev['pair'].astype(jnp.float32)
+      )
+      conv_trace = jax.lax.dynamic_update_slice(
+          conv_trace, iter_conv_norm[None], (i,)
+      )
+
+      # Capture terminal representation from every recycle.
+      c_pair_all = jax.lax.dynamic_update_slice(
+          c_pair_all, embeddings['pair'][None], (i, 0, 0, 0)
+      )
+      c_single_all = jax.lax.dynamic_update_slice(
+          c_single_all, embeddings['single'][None], (i, 0, 0)
+      )
+      
+      # Capture C1 and A/B checkpoints on first iteration only
+      is_first = (i == 0)
+      c1_pair   = jax.lax.cond(is_first, lambda _: embeddings['pair'],                   lambda _: c1_pair,   operand=None)
+      c1_single = jax.lax.cond(is_first, lambda _: embeddings['single'],                 lambda _: c1_single, operand=None)
+      a_pair    = jax.lax.cond(is_first, lambda _: embeddings['checkpoint_a_pair'],       lambda _: a_pair,    operand=None)
+      b_pair    = jax.lax.cond(is_first, lambda _: embeddings['checkpoint_b_pair'],       lambda _: b_pair,    operand=None)
+      b_single  = jax.lax.cond(is_first, lambda _: embeddings['checkpoint_b_single'],     lambda _: b_single,  operand=None)
+      block_pair = jax.lax.cond(is_first,
+          lambda _: embeddings['pairformer_block_pair'],
+          lambda _: block_pair, operand=None)
+      block_attn = jax.lax.cond(is_first,
+          lambda _: embeddings['pairformer_block_attn'],
+          lambda _: block_attn, operand=None)
+      block_single = jax.lax.cond(is_first,
+          lambda _: embeddings['pairformer_block_single'],
+          lambda _: block_single, operand=None)
+
+      return embeddings, key, c1_pair, c1_single, c_pair_all, c_single_all, a_pair, b_pair, b_single, block_pair, block_attn, block_single, conv_trace
 
     embeddings = {
-        'pair': jnp.zeros(
-            [num_res, num_res, self.config.evoformer.pair_channel],
-            dtype=jnp.float32,
-        ),
-        'single': jnp.zeros(
-            [num_res, self.config.evoformer.seq_channel], dtype=jnp.float32
-        ),
+        'pair': _zero_pair,
+        'single': _zero_single,
         'target_feat': target_feat,
+        'checkpoint_a_pair': _zero_pair,
+        'checkpoint_b_pair': _zero_pair,
+        'checkpoint_b_single': _zero_single,
+        'pairformer_block_pair': _zero_blocks,   # <-- new
+        'pairformer_block_attn': _zero_attn,   # add
+        'pairformer_block_single': _zero_single_blocks,
+
     }
+
+    init_state = (
+        embeddings, key, _zero_pair, _zero_single,
+        _zero_c_pair_all, _zero_c_single_all,
+        _zero_pair, _zero_pair, _zero_single,
+        _zero_blocks, _zero_attn, _zero_single_blocks, _zero_trace
+    )
+
+
+
     if hk.running_init():
-      embeddings, _ = recycle_body(None, (embeddings, key))
+      embeddings, _, c1_pair, c1_single, c_pair_all, c_single_all, a_pair, b_pair, b_single, block_pair, block_attn, block_single, conv_trace = \
+          recycle_body(0, init_state)
     else:
-      # Number of recycles is number of additional forward trunk passes.
-      num_iter = self.config.num_recycles + 1
-      embeddings, _ = hk.fori_loop(0, num_iter, recycle_body, (embeddings, key))
+      embeddings, _, c1_pair, c1_single, c_pair_all, c_single_all, a_pair, b_pair, b_single, block_pair, block_attn, block_single, conv_trace = \
+          hk.fori_loop(0, num_iter, recycle_body, init_state)
+
 
     samples = self._sample_diffusion(
         batch,
@@ -341,6 +425,18 @@ class Model(hk.Module):
     if self.config.return_embeddings:
       output['single_embeddings'] = embeddings['single']
       output['pair_embeddings'] = embeddings['pair']
+    if self.config.return_intermediates:
+      output['checkpoint_a_pair']    = a_pair
+      output['checkpoint_b_pair']    = b_pair
+      output['checkpoint_b_single']  = b_single
+      output['checkpoint_c1_pair']   = c1_pair
+      output['checkpoint_c1_single'] = c1_single
+      output['checkpoint_c_pair_all'] = c_pair_all
+      output['checkpoint_c_single_all'] = c_single_all
+      output['convergence_trace']    = conv_trace
+      output['pairformer_block_pair'] = block_pair
+      output['pairformer_block_attn'] = block_attn   # add
+      output['pairformer_block_single'] = block_single
     return output
 
   @classmethod

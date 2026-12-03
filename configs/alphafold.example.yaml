@@ -1,0 +1,7 @@
+# Copy to configs/alphafold.yaml and fill in. alphafold.yaml is not tracked by git.
+# Each setting can be overridden for a single run by the environment variable shown.
+
+model_dir:   /path/to/af3_params      # AF3_MODEL_DIR    required: parameters obtained from DeepMind
+db_dir:      /path/to/af3_databases   # AF3_DB_DIR       optional: only the data pipeline needs it
+feature_dir: /path/to/features        # AF3_FEATURE_DIR  required: one subdirectory per target with *data.json
+output_dir:  /path/to/structures      # AF3_OUTPUT_DIR   required: "_nomsa" is appended when AF3_EMPTY_MSA=1
