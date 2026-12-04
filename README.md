@@ -4,107 +4,106 @@
 
 <h1 align="center">AlphaInterp</h1>
 
-<p align="center"><em>What AlphaFold 3 reads from a multiple sequence alignment, and how to borrow it.</em></p>
+<p align="center"><em>What AlphaFold 3 learns from a multiple sequence alignment, and how that information can be borrowed.</em></p>
 
 ---
 
 ## Motivation
 
-AlphaFold 3 is given a sequence and an alignment of that sequence's relatives,
-and returns a structure. Remove the alignment and the model often cannot
-determine the fold at all, even after a full forward pass and ten recycling
-steps. So the alignment is carrying something the sequence alone does not.
+AlphaFold 3 predicts a protein's structure from its sequence and a multiple
+sequence alignment (MSA) of related proteins. Remove the alignment, and the
+model often fails to recover the global fold, even after ten recycling steps.
+What, then, does the alignment provide that the sequence alone does not?
 
-The usual answer is that it carries evolutionary history: which positions vary
-together, read as contacts. We find that what the model reads is more direct
-than that. It reads a description of the structure, and that description is not
-tied to the query's own ancestry. It can be taken from a different protein
-entirely.
+The conventional explanation emphasizes evolutionary relationships:
+correlated changes across sequences reveal which residues may interact.
+Our work suggests that AlphaFold 3 extracts something more direct—a
+representation of structural organization. Crucially, that information need
+not come from the target protein's own evolutionary history. It can be
+borrowed from another protein, even one with little sequence similarity.
 
-## Exploration in Three Papers
+This repository brings together three papers examining how AlphaFold 3
+processes that information, how it shapes the predicted structure, and how
+we can transfer it between proteins.
 
-**1. AlphaInterp: Revealing how AlphaFold 3 processes structure, confidence, and
-evolutionary information.** Jonathan Feldman, Jeffrey Skolnick. *PLOS
-Computational Biology*, 19 November 2026.
+## Three Papers, One Research Direction
+
+### 1. AlphaInterp: Revealing how AlphaFold 3 processes structure, confidence, and evolutionary information
+
+Jonathan Feldman, Jeffrey Skolnick. *PLOS Computational Biology*,
+19 November 2026.
 [doi:10.1371/journal.pcbi.1014981](https://doi.org/10.1371/journal.pcbi.1014981)
 
-Where structure appears inside the model, what the confidence measures track,
-and what the alignment contributes.
+We examine where structural information emerges within AlphaFold 3, what its
+confidence measures reflect, and how evolutionary information contributes
+to its internal representations. This work establishes the foundation for
+the interventions explored in the following two papers.
 
-**2. A Shortcut to Structure in AlphaFold 3.** Jonathan Feldman, Jeffrey
-Skolnick. [arXiv:2610.08937](https://arxiv.org/abs/2610.08937)
+### 2. A Shortcut to Structure in AlphaFold 3
 
-The alignment is read early: the model resolves the global fold within the first
-few Pairformer blocks. Replacing the pair representation at that point, residue
-by residue, shows which part of what the MSA module writes determines the
-structure. The alignment of a structurally similar but sequence-dissimilar
-protein, transplanted onto a target through their structural alignment, recovers
-much of the accuracy the target reaches with its own.
+Jonathan Feldman, Jeffrey Skolnick.
+[arXiv:2610.08937](https://arxiv.org/abs/2610.08937)
 
-**3. Borrowing Structure: Transplanting MSA-Encoded Structural Information in
-AlphaFold 3.** Jonathan Feldman, Jennifer Luo, Jeffrey Skolnick. Forthcoming.
+We find that the global fold becomes recoverable within the early Pairformer
+blocks. By intervening on the pair representation, residue by residue, we
+identify which components of the MSA-derived information determine that fold.
 
-The transplant done without any knowledge of the target's structure. ProstT5
-predicts the target's 3Di string from sequence, Foldseek searches that against a
-structure database, and the register comes from the resulting alignment. Across
-351 proteins deposited after the training cutoff, each a distinct fold, 330
-found a donor at or below 20% sequence identity. Median TM-score against
-experiment: 0.370 with no alignment, 0.580 with the donor's, 0.708 with two
-donors, 0.871 with the protein's own. The benefit tracks how much fold the donor
-shares and little else.
+We then ask whether this information must come from the target's own MSA.
+Using a known structural alignment, we transfer information from a
+structurally similar but sequence-dissimilar donor protein and recover much
+of the accuracy obtained with the target's own alignment. This establishes
+that structural information can be transferred, but leaves an important
+practical question: can we do so without knowing the target's structure?
 
-## What This Repo Contains
+### 3. Borrowing Structure: Transplanting MSA-Encoded Structural Information in AlphaFold 3
 
-Code only. The derived data --- representations, predicted structures, score
-tables --- is not included.
+Jonathan Feldman, Jennifer Luo, Jeffrey Skolnick. Forthcoming.
 
-| | |
+We extend this approach to proteins whose structures are unknown. ProstT5
+predicts a 3Di structural alphabet sequence from the target's amino acid
+sequence. Foldseek then searches a structure database for suitable donors,
+and the resulting alignment determines how the donor's MSA is mapped onto
+the target.
+
+Across 351 proteins deposited after the training cutoff, each representing
+a distinct fold, 330 had a donor with no more than 20% sequence identity.
+Median TM-scores against experimental structures were:
+
+| Input | Median TM-score |
+|---|---:|
+| No MSA | 0.370 |
+| One donor's MSA | 0.580 |
+| Two donors' MSAs | 0.708 |
+| Target's own MSA | 0.871 |
+
+The improvement depends primarily on how much structural organization the
+donor shares with the target.
+
+## Repository Contents
+
+This repository contains the code for these studies. Derived data,
+including internal representations, predicted structures, and score
+tables, are not included.
+
+| Directory | Contents |
 |---|---|
-| `third_party/alphafold3/` | AlphaFold 3, upstream, plus the modifications the work needs. The first commit is unmodified upstream and the second is the instrumentation, so the difference between them is exactly what changed. `third_party/README.md` says why. |
-| `papers/shortcut/` | the interventions on the model's internal representations |
-| `papers/borrowing/` | the transplant: the experiments, and the method as an installable tool |
-| `utils/` | alignment generation and input preparation, shared |
-| `configs/` | every path and setting, so none are in the code |
+| `third_party/alphafold3/` | AlphaFold 3 source code with the modifications used in this work. The first commit contains unmodified upstream code; the second adds our instrumentation, making the changes directly inspectable. See `third_party/README.md` for details. |
+| `papers/shortcut/` | Experiments intervening on the model's internal representations. |
+| `papers/borrowing/` | MSA transplantation experiments and an installable tool for applying the method to new proteins. |
+| `utils/` | Shared utilities for alignment generation and input preparation. |
+| `configs/` | Configuration files for paths and experiment settings. |
 
-The first paper adds no code beyond what is here.
+The first paper requires no additional code beyond what is included here.
 
-## Tooling
+## Applying the Method to a New Protein
 
-`papers/borrowing/tool` is the method packaged to run on a new protein. Give it
-a sequence; it searches a structure database for a donor, builds the register,
-transplants the donor's alignment, and hands the result to AlphaFold 3. One
-donor or two, from whichever databases you choose.
+The tool in `papers/borrowing/tool` takes a protein sequence, searches a
+structure database for donors, maps their alignments onto the target, and
+passes the resulting input to AlphaFold 3. It supports one or two donors
+and allows you to choose which databases to search.
 
-```
+Install the tool and view its available options:
+
+```bash
 pip install -e papers/borrowing/tool
 borrow --help
-```
-
-Every threshold is a flag and defaults to the value the paper used.
-`papers/borrowing/README.md` has the details.
-
-## Configuration
-
-No path appears in any script. Two config files hold them, each with a tracked
-`.example.yaml` to copy:
-
-```
-cp configs/alphafold.example.yaml configs/alphafold.yaml
-cp configs/shortcut.example.yaml  configs/shortcut.yaml
-```
-
-`alphafold.yaml` holds the model, the databases and the AlphaFold 3 checkout.
-`shortcut.yaml` holds that paper's inputs and outputs. The real files are
-gitignored; the examples are not. The tool keeps its own settings in
-`~/.borrow/config.yaml`, since it is installed and used on its own.
-
-## Requirements
-
-```
-conda env create -f environment.yml
-conda activate alphainterp
-```
-
-AlphaFold 3 and its weights are not distributed here, and running them is
-subject to DeepMind's terms. The borrowing work also needs Foldseek and ProstT5;
-the tool can download the structure databases itself.
