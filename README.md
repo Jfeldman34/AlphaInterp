@@ -4,113 +4,83 @@
 
 <h1 align="center">AlphaInterp</h1>
 
-<p align="center"><em>Opening the black box of AlphaFold 3, then using what we find inside it.</em></p>
+<p align="center"><em>What AlphaFold 3 reads from a multiple sequence alignment, and how to borrow it.</em></p>
 
 ---
 
-## Why this exists
+## The question
 
-AlphaFold 3 is one of the most consequential tools biology has ever had. Give it
-a sequence and it hands back a structure, and a great deal of modern science now
-leans on that answer: drug discovery, protein design, the study of disease, and
-the screening of proteins nobody has ever seen before.
+AlphaFold 3 is given a sequence and an alignment of that sequence's relatives,
+and returns a structure. Remove the alignment and the model often cannot
+determine the fold at all, even after a full forward pass and ten recycling
+steps. So the alignment is carrying something the sequence alone does not.
 
-Almost none of that science can explain *why* the answer is what it is.
+The usual answer is that it carries evolutionary history: which positions vary
+together, read as contacts. We find that what the model reads is more direct
+than that. It reads a description of the structure, and that description is not
+tied to the query's own ancestry. It can be taken from a different protein
+entirely.
 
-The model is enormous, and it speaks in numbers that mean nothing to a person.
-When it is right, we do not know what it was relying on. When it is wrong, we
-usually cannot tell, and neither can the model. A confidence score is only a
-number the model has produced about its own work. That is a fragile thing to
-build on, and it is getting more fragile as these models spread into places
-where a wrong structure has real costs.
+## Three papers
 
-You cannot trust what you cannot inspect. You cannot make a system safer if you
-do not know what it depends on. And you cannot predict where it will fail until
-you have looked at how it works.
-
-This project is that look.
-
-## What we found, and what we did with it
-
-We started by asking the plainest question: when AlphaFold 3 folds a protein,
-where does the information come from? The answer turned out to run through one
-place in particular, the alignment of related sequences the model reads before
-it does anything else. That alignment carries a description of structure, the
-model reads it early, and it can be taken apart, moved, and put back.
-
-Three papers follow from that.
-
-### 1. AlphaInterp
-
-**Revealing how AlphaFold 3 processes structure, confidence, and evolutionary information**<br>
-Jonathan Feldman, Jeffrey Skolnick. *PLOS Computational Biology*, November 19, 2026.<br>
+**1. AlphaInterp: Revealing how AlphaFold 3 processes structure, confidence, and
+evolutionary information.** Jonathan Feldman, Jeffrey Skolnick. *PLOS
+Computational Biology*, 19 November 2026.
 [doi:10.1371/journal.pcbi.1014981](https://doi.org/10.1371/journal.pcbi.1014981)
 
-The foundation. How the model represents structure, how it arrives at its
-confidence, and what it takes from evolutionary information, laid out so that a
-person can follow it.
+Where structure appears inside the model, what the confidence measures track,
+and what the alignment contributes.
 
-### 2. A Shortcut to Structure in AlphaFold 3
+**2. A Shortcut to Structure in AlphaFold 3.** Jonathan Feldman, Jeffrey
+Skolnick. [arXiv:2610.08937](https://arxiv.org/abs/2610.08937)
 
-Jonathan Feldman, Jeffrey Skolnick. arXiv.<br>
-[arXiv:2610.08937](https://arxiv.org/abs/2610.08937)
+The alignment is read early: the model resolves the global fold within the first
+few Pairformer blocks. Replacing the pair representation at that point, residue
+by residue, shows which part of what the MSA module writes determines the
+structure. The alignment of a structurally similar but sequence-dissimilar
+protein, transplanted onto a target through their structural alignment, recovers
+much of the accuracy the target reaches with its own.
 
-Having found where the structural information enters, we reached inside the
-model, replaced what it had written, and watched what changed. This is the
-paper that shows the alignment is not just background evidence. It is a route
-to the fold.
+**3. Borrowing Structure: Transplanting MSA-Encoded Structural Information in
+AlphaFold 3.** Jonathan Feldman, Jennifer Luo, Jeffrey Skolnick. Forthcoming.
 
-### 3. Borrowing Structure
+The transplant done without any knowledge of the target's structure. ProstT5
+predicts the target's 3Di string from sequence, Foldseek searches that against a
+structure database, and the register comes from the resulting alignment. Across
+351 proteins deposited after the training cutoff, each a distinct fold, 330
+found a donor at or below 20% sequence identity. Median TM-score against
+experiment: 0.370 with no alignment, 0.580 with the donor's, 0.708 with two
+donors, 0.871 with the protein's own. The benefit tracks how much fold the donor
+shares and little else.
 
-**Transplanting MSA-Encoded Structural Information in AlphaFold 3**<br>
-Jonathan Feldman, Jennifer Luo, Jeffrey Skolnick. (Forthcoming)
+## What is here
 
-The first two papers proved that this exists. This one makes it useful. If the
-alignment carries structure, then a protein that has no good alignment of its
-own can borrow one from a different protein that folds the same way, even one
-with no sequence in common. We built it into a tool that anyone can install.
-
-## Why it matters for safety
-
-A model that is understood is a model that can be checked. Knowing what
-AlphaFold 3 depends on tells you when its answer deserves trust and when it is
-guessing. It tells you what a confidence score is actually measuring. It tells
-you how the model behaves on proteins unlike anything it has seen, which is
-exactly where the stakes are highest and the evidence is thinnest. And it tells
-you how easily its behavior can be steered, which is something anyone relying on
-these predictions, or defending against their misuse, needs to know.
-
-Biology is going to be built on models like this one. We would like to know how
-they work before it is.
-
----
-
-## What is in this repository
+Code only. The derived data --- representations, predicted structures, score
+tables --- is not included.
 
 | | |
 |---|---|
-| `third_party/alphafold3/` | AlphaFold 3, upstream, plus the modifications the work needs. The first commit is unmodified upstream and the second is the instrumentation, so the difference between them is exactly what was changed. `third_party/README.md` says why. |
-| `papers/shortcut/` | *A Shortcut to Structure in AlphaFold 3*: the interventions on the model's internal representations |
-| `papers/borrowing/` | *Borrowing Structure*: the transplant method, as the experiments and as an installable tool |
-| `utils/` | alignment generation and the input preparation the papers share |
+| `third_party/alphafold3/` | AlphaFold 3, upstream, plus the modifications the work needs. The first commit is unmodified upstream and the second is the instrumentation, so the difference between them is exactly what changed. `third_party/README.md` says why. |
+| `papers/shortcut/` | the interventions on the model's internal representations |
+| `papers/borrowing/` | the transplant: the experiments, and the method as an installable tool |
+| `utils/` | alignment generation and input preparation, shared |
 | `configs/` | every path and setting, so none are in the code |
 
-The code is for the second and third papers. The first adds no code beyond what
-is here. Code only: the derived data (representations, predicted structures,
-score tables) is not included.
+The first paper adds no code beyond what is here.
 
-## Using the method
+## The tool
 
-The installable tool is `papers/borrowing/tool`. Give it a protein and it finds a
-structurally similar donor in a structure database, then writes the donor's
-alignment onto the protein so AlphaFold 3 can fold it with that alignment as its
-only evidence. One donor or two, from whichever databases you choose.
+`papers/borrowing/tool` is the method packaged to run on a new protein. Give it
+a sequence; it searches a structure database for a donor, builds the register,
+transplants the donor's alignment, and hands the result to AlphaFold 3. One
+donor or two, from whichever databases you choose.
 
 ```
 pip install -e papers/borrowing/tool
 borrow --help
 ```
 
+Every threshold is a flag and defaults to the value the paper used.
 `papers/borrowing/README.md` has the details.
 
 ## Configuration
@@ -124,13 +94,11 @@ cp configs/shortcut.example.yaml  configs/shortcut.yaml
 ```
 
 `alphafold.yaml` holds the model, the databases and the AlphaFold 3 checkout.
-`shortcut.yaml` holds the Shortcut paper's inputs and outputs. The real files
-are gitignored; the examples are not. The tool keeps its own settings in
+`shortcut.yaml` holds that paper's inputs and outputs. The real files are
+gitignored; the examples are not. The tool keeps its own settings in
 `~/.borrow/config.yaml`, since it is installed and used on its own.
 
 ## Requirements
-
-`environment.yml` is the conda environment the work was run in:
 
 ```
 conda env create -f environment.yml
