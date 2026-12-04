@@ -412,7 +412,15 @@ def cmd_search(args):
         # donor could NOT have been retrieved by the target's own homology search,
         # so an admissible donor is structurally similar and sequentially distant.
         ident = None
-        if q in seqs and t in seqs:
+        if args.identity_mode == "none":
+            pass
+        elif args.identity_mode == "fident":
+            ident = _f(row.get("fident"))
+            if ident is None or ident > args.max_identity:
+                funnel["rejected_high_identity"] += 1
+                rejected_rows.append((q, t, "fident", str(ident)))
+                continue
+        elif q in seqs and t in seqs:
             ident = percent_identity(seqs[q], seqs[t])
             if ident > args.max_identity:
                 funnel["rejected_high_identity"] += 1
@@ -790,6 +798,11 @@ def main():
                    help="minimum alntmscore for an admissible donor")
     s.add_argument("--max-identity", type=float, default=0.2,
                    help="donor sequence identity ceiling; the paper's bound is 0.2")
+    s.add_argument("--identity-mode", choices=["global", "fident", "none"], default="global",
+                   help="how --max-identity is applied: 'global' re-aligns the two full "
+                        "sequences (the paper's first donor); 'fident' is Foldseek's "
+                        "identity over the structurally aligned residues; 'none' applies "
+                        "no identity filter at all")
     s.add_argument("--min-aligned", type=int, default=30)
     s.add_argument("--min-donor-depth", type=int, default=100,
                    help="donor MSA rows; a shallow donor has nothing to lend")

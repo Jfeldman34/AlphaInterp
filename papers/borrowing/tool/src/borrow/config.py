@@ -23,6 +23,7 @@ import yaml
 # search could not have found it. These are the paper's values.
 DEFAULTS = {
     "min_tm": 0.5,            # Foldseek alignment TM-score, donor vs target
+    "identity": "global",     # how identity is measured for donor 1: global or fident
     "max_identity": 0.2,      # sequence identity ceiling over aligned columns
     "min_aligned": 30,        # register pairs needed to be worth transplanting
     "min_donor_depth": 100,   # donor alignment rows; a shallow donor has nothing to lend
@@ -62,7 +63,7 @@ def load() -> dict:
 
 def apply_flags(cfg: dict, args) -> dict:
     """Flags the user actually passed override the config."""
-    for k in list(DEFAULTS) + ["prostt5", "register_script", "donor_json_glob",
+    for k in list(DEFAULTS) + ["identity2", "prostt5", "register_script", "donor_json_glob",
                                "af3_dir", "foldseek"]:
         v = getattr(args, k, None)
         if v is not None:

@@ -44,7 +44,7 @@ def register_script(cfg: dict) -> Path:
 def run_search(cfg, *, query, target_db, out, query_is_structure=False,
                query_seq_fasta=None, target_fasta=None, donor_depth_table=None,
                json_glob=None, check_msa_overlap=False, tmp=None,
-               require_identity=False, extra=()):
+               require_identity=False, identity_mode="global", extra=()):
     """One search. `out` is the accepted-donors TSV; the register lands beside it."""
     script = register_script(cfg)
     out = Path(out)
@@ -61,7 +61,8 @@ def run_search(cfg, *, query, target_db, out, query_is_structure=False,
            "--alignment-type", str(cfg["alignment_type"]),
            "--evalue", str(cfg["evalue"]),
            "--max-seqs", str(cfg["max_seqs"]),
-           "--threads", str(cfg["threads"])]
+           "--threads", str(cfg["threads"]),
+           "--identity-mode", identity_mode]
 
     if query_is_structure:
         cmd += ["--query-db", str(query)]
@@ -143,14 +144,19 @@ def exclude_donors(src_register, used, dest):
     return dest, kept
 
 
-def second_from_same_search(cfg, raw_path, reg1, query_fasta, donor_fasta, out_register):
+def second_from_same_search(cfg, raw_path, reg1, query_fasta, donor_fasta, out_register,
+                            identity_mode="fident"):
     """Donor 2 from the SAME search as donor 1: the next hit in Foldseek's ranking,
     other than the target and donor 1, that passes the same filters (aligned
     residues, identity). This is the paper's two-donor procedure.
 
-    Identity uses foldseek_register.percent_identity, the function that screened
-    donor 1. Without donor sequences it cannot be computed; such a hit is skipped
-    under require_identity and accepted unchecked otherwise, as in the search.
+    identity_mode 'none' applies no identity filter: donor 2 is simply the
+    highest-ranked other hit with enough aligned residues.
+    identity_mode 'fident' (the paper's cohort) screens on Foldseek's identity over
+    the structurally aligned residues. 'global' uses foldseek_register.percent_identity,
+    the function that screened donor 1; without donor sequences it cannot be
+    computed, and such a hit is skipped under require_identity and accepted
+    unchecked otherwise, as in the search.
     """
     import importlib.util
     import re
@@ -174,7 +180,12 @@ def second_from_same_search(cfg, raw_path, reg1, query_fasta, donor_fasta, out_r
                                              int(r["qstart"]), int(r["tstart"]))
             if len(pairs) < cfg["min_aligned"]:
                 continue
-            if q in qseq and t in dseq:
+            if identity_mode == "none":
+                pass
+            elif identity_mode == "fident":
+                if float(r["fident"]) > cfg["max_identity"]:
+                    continue
+            elif q in qseq and t in dseq:
                 if fr.percent_identity(qseq[q], dseq[t]) > cfg["max_identity"]:
                     continue
             elif require:

@@ -107,6 +107,8 @@ directory, the AF3 checkout, the donor alignment location.
 
 | | default | applied |
 |---|---|---|
+| `--identity` | global | identity filter for donor 1: `global`, `fident` or `none` (see below) |
+| `--identity2` | see below | the same for donor 2: `fident` when `--db2` equals `--db`, otherwise as `--identity` |
 | `--max-identity` | 0.2 | only with `--donor-fasta`, or every donor passes unchecked unless `--require-identity` |
 | `--min-aligned` | 30 | always |
 | `--min-tm` | 0.5 | only with target structures and `--alignment-type 1` |
@@ -115,6 +117,25 @@ directory, the AF3 checkout, the donor alignment location.
 | `--alignment-type` | 2 | Foldseek 3Di + amino acid |
 | `--evalue` | 10.0 | |
 | `--max-seqs` | 1000 | |
+
+### Identity filter
+
+Each donor can be screened for sequence identity to the target in one of three
+ways, chosen separately with `--identity` and `--identity2`:
+
+- `global`: re-align the two full sequences and count matching residues. The
+  strictest measure, and the one the paper used for every first donor.
+- `fident`: Foldseek's identity over the structurally aligned residues only,
+  which are the residues whose columns get transplanted. The paper used it for
+  the cohort's second donor, where `global` discarded most of the best
+  structural matches.
+- `none`: no identity filter. The donor is the highest-ranked hit with enough
+  aligned residues. The papers excluded close sequence relatives to show the
+  alignment carries structure rather than homology; for simply folding a
+  protein well, there may be no reason to.
+
+`--max-identity` sets the ceiling for `global` and `fident` and is ignored by
+`none`.
 
 ## Caveats
 
@@ -126,8 +147,9 @@ Which databases the two donors come from is the caller's choice, as is whether
 there is a second donor at all. With `--db2` naming a different database (the
 viral experiments: Swiss-Prot, then BFVD), donor 2 is that search's best
 admissible hit. With `--db2` the same as `--db` (the cohort experiments), no
-second search is run: donor 2 is the next hit in the first search's ranking,
-after donor 1, that passes the same filters.
+second search is run: donor 2 is the highest-ranked hit of the first search other
+than donor 1 whose identity over the structurally aligned residues is at most
+0.2 (`--identity2 fident`), as in the paper's cohort.
 
 The same holds for the alignments: `--donor2-msa-dir` and `--donor2-json-glob`
 exist for when donor 2's alignments live somewhere else, and fall back to donor

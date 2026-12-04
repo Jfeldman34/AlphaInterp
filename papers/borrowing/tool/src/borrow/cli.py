@@ -29,6 +29,14 @@ def add_threshold_flags(p):
     g.add_argument("--max-identity", type=float,
                    help="sequence identity ceiling over aligned columns (0.2)")
     g.add_argument("--min-aligned", type=int, help="minimum register pairs (30)")
+    g.add_argument("--identity", choices=["global", "fident", "none"],
+                   help="identity filter for donor 1: 'global' re-aligns the full "
+                        "sequences, 'fident' uses only the structurally aligned "
+                        "residues, 'none' applies no identity filter (global)")
+    g.add_argument("--identity2", choices=["global", "fident", "none"],
+                   help="the same for donor 2. Default: fident when --db2 is the same "
+                        "database as --db, as in the paper's cohort; otherwise the "
+                        "same as --identity, as in its viral runs")
     g.add_argument("--min-donor-depth", type=int,
                    help="minimum rows in the donor's own alignment (100)")
     g.add_argument("--max-shared", type=int,
@@ -101,7 +109,7 @@ def cmd_search(args):
         donor_depth_table=args.donor_depth_table,
         json_glob=args.target_json_glob,
         check_msa_overlap=args.check_msa_overlap,
-        require_identity=args.require_identity)
+        require_identity=args.require_identity, identity_mode=cfg["identity"])
     print(f"\ndonors  {donors}\nregister {reg}")
     return 0
 
@@ -164,7 +172,7 @@ def cmd_run(args):
             donor_depth_table=args.donor_depth_table,
             json_glob=args.target_json_glob,
             check_msa_overlap=args.check_msa_overlap,
-            require_identity=args.require_identity)
+            require_identity=args.require_identity, identity_mode=cfg["identity"])
     reg1 = search.read_register(reg1_path)
     if not reg1:
         sys.exit("No target got an admissible donor. The funnel above says "
@@ -176,6 +184,7 @@ def cmd_run(args):
         reg2 = search.read_register(args.register2)
     elif args.db2:
         same = args.db and str(resolve_db(args.db2)) == str(resolve_db(args.db))
+        id2 = cfg.get("identity2") or ("fident" if same else cfg["identity"])
         if same:
             # same database: donor 2 is the next admissible hit of the first search
             raw = out / "donors_1.tsv.raw.tsv"
@@ -186,7 +195,8 @@ def cmd_run(args):
             reg2_path, n2 = search.second_from_same_search(
                 cfg, raw, reg1,
                 args.target_seq_fasta if args.structures else args.targets,
-                args.donor_fasta, out / "donors_2.tsv.register.tsv")
+                args.donor_fasta, out / "donors_2.tsv.register.tsv",
+                identity_mode=id2)
             print(f"\ndonor 2 from the same search: {n2} targets", file=sys.stderr)
         else:
             _, reg2_path = search.run_search(
@@ -197,7 +207,7 @@ def cmd_run(args):
                 donor_depth_table=args.donor_depth_table,
                 json_glob=args.target_json_glob,
                 check_msa_overlap=args.check_msa_overlap,
-                require_identity=args.require_identity)
+                require_identity=args.require_identity, identity_mode=id2)
         reg2 = search.read_register(reg2_path)
         repeat = [t for t in reg1 if t in reg2 and reg2[t][0] == reg1[t][0]]
         both = sum(1 for t in reg1 if t in reg2 and reg2[t][0] != reg1[t][0])
