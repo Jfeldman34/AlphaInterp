@@ -8,7 +8,7 @@
 
 ---
 
-## The question
+## Motivation
 
 AlphaFold 3 is given a sequence and an alignment of that sequence's relatives,
 and returns a structure. Remove the alignment and the model often cannot
@@ -21,7 +21,7 @@ than that. It reads a description of the structure, and that description is not
 tied to the query's own ancestry. It can be taken from a different protein
 entirely.
 
-## Three papers
+## Exploration in Three Papers
 
 **1. AlphaInterp: Revealing how AlphaFold 3 processes structure, confidence, and
 evolutionary information.** Jonathan Feldman, Jeffrey Skolnick. *PLOS
@@ -53,7 +53,7 @@ experiment: 0.370 with no alignment, 0.580 with the donor's, 0.708 with two
 donors, 0.871 with the protein's own. The benefit tracks how much fold the donor
 shares and little else.
 
-## What is here
+## What This Repo Contains
 
 Code only. The derived data --- representations, predicted structures, score
 tables --- is not included.
@@ -68,7 +68,7 @@ tables --- is not included.
 
 The first paper adds no code beyond what is here.
 
-## The tool
+## Tooling
 
 `papers/borrowing/tool` is the method packaged to run on a new protein. Give it
 a sequence; it searches a structure database for a donor, builds the register,
