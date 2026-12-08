@@ -91,21 +91,44 @@ def hit_fields(tables, tgt, donor):
                     r.get("evalue", ""), os.path.basename(p))
     return "", "", "", ""
 
+def _rows_from_json(o, jpath):
+    """Rows in a donor's unpaired MSA, however AF3 stored it."""
+    try:
+        prot = o["sequences"][0]["protein"]
+    except (KeyError, IndexError, TypeError):
+        return None, ""
+    m = prot.get("unpairedMsa")
+    if isinstance(m, str) and m.strip():
+        return m.count(">"), "unpairedMsa"
+    mp = prot.get("unpairedMsaPath")
+    for cand in ([mp] if mp else []) + sorted(
+            glob.glob(os.path.join(os.path.dirname(jpath), "*.a3m"))):
+        if cand and os.path.exists(cand):
+            try:
+                n = sum(1 for l in open(cand, errors="replace") if l.startswith(">"))
+                if n: return n, os.path.basename(cand)
+            except Exception:
+                pass
+    return None, ""
+
 def donor_depths(root, wanted):
     """donor id -> rows in its unpaired MSA. Only opens files whose name matches
     a donor we care about, so this stays cheap on a tree full of target inputs."""
-    d = {}
+    d, how = {}, collections.Counter()
     for p in glob.iglob(os.path.join(root, "**", "*_data.json"), recursive=True):
         stem = os.path.basename(p)[:-len("_data.json")]
         for cand in (stem, stem.upper(), stem.replace("_", "-")):
-            if cand in wanted:
+            if cand in wanted and cand not in d:
                 try:
                     o = json.load(open(p))
-                    msa = o["sequences"][0]["protein"].get("unpairedMsa") or ""
-                    d.setdefault(o.get("name", cand), msa.count(">"))
                 except Exception:
-                    pass
+                    break
+                n, src = _rows_from_json(o, p)
+                if n:
+                    d[o.get("name", cand)] = n; how[src] += 1
                 break
+    if how:
+        note(f"  donor MSA rows read from: {dict(how)}")
     return d
 
 # ---- cohort definitions -------------------------------------------------
@@ -114,7 +137,8 @@ COHORTS = [
          scores={"nomsa": "cohort/scores_nomsa.csv",
                  "own": "cohort/scores_ownmsa.csv",
                  "transplant_d1": "cohort/fident2/scores_fident_d1.csv",
-                 "template_d1": "cohort/fident2/scores_tpl_d1.csv"},
+                 "template_d1": "cohort/fident2/scores_tpl_d1.csv",
+                 "stacked_d2": "cohort/fident2/scores_fident_both.csv"},
          regs=[("swissprot_d1", "cohort/fident2/fident_d1.register.tsv", "fident"),
                ("swissprot_d2", "cohort/fident2/fident_d2.register.tsv", "fident")],
          dtm="cohort/fident2/donor_fold_verification_fident.csv",
@@ -124,7 +148,9 @@ COHORTS = [
          scores={"nomsa": "viral_proteins/scores_nomsa37.csv",
                  "own": "viral_proteins/scores_ownmsa37.csv",
                  "transplant_d1": "viral_proteins/fident2/scores_fident_d1.csv",
-                 "template_d1": "viral_proteins/fident2/scores_tpl_d1.csv"},
+                 "template_d1": "viral_proteins/fident2/scores_tpl_d1.csv",
+                 "bfvd_d1": "viral_proteins/fident2/scores_bfvd_fident_d1.csv",
+                 "stacked_d2": "viral_proteins/fident2/scores_fident_both.csv"},
          regs=[("swissprot_d1", "viral_proteins/fident2/fident_d1.register.tsv", "fident"),
                ("swissprot_d2", "viral_proteins/fident2/fident_d2.register.tsv", "fident"),
                ("bfvd_d1", "viral_proteins/fident2/bfvd_fident_d1.register.tsv", "fident")],
@@ -187,7 +213,7 @@ for C in COHORTS:
     tp = os.path.join(OUT, f"targets_{name}.csv")
     cols = ["target_id", "pdb_id", "chain", "has_donor", "own_msa_rows", "n_uniref90",
             "lowest_rank_90pct", "tm_no_msa", "tm_own_msa",
-            "tm_transplant_d1", "tm_template_d1"]
+            "tm_transplant_d1", "tm_template_d1", "tm_bfvd_d1"]
     with open(tp, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=cols); w.writeheader()
         for t in targets:
@@ -202,11 +228,14 @@ for C in COHORTS:
                 "tm_own_msa": sc.get("own", {}).get(t, ""),
                 "tm_transplant_d1": sc.get("transplant_d1", {}).get(t, ""),
                 "tm_template_d1": sc.get("template_d1", {}).get(t, ""),
+                "tm_bfvd_d1": sc.get("bfvd_d1", {}).get(t, ""),
             })
     note(f"  wrote    {tp}  ({len(targets)} targets)")
 
     # ---- donors ---------------------------------------------------------
     dp = os.path.join(OUT, f"donors_{name}.csv")
+    FOLDED = {"swissprot_d1": "transplant_d1", "designed_d1": "transplant_d1",
+              "swissprot_d2": "stacked_d2", "bfvd_d1": "bfvd_d1"}
     cols = ["target_id", "pdb_id", "chain", "role", "selection_criterion",
             "donor_database", "donor_id", "uniprot_accession", "fident", "aln_len",
             "evalue", "register_pairs", "register_coverage", "donor_msa_rows",
@@ -215,7 +244,19 @@ for C in COHORTS:
     with open(dp, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=cols); w.writeheader()
         for role, (don, npair, crit) in reg_data.items():
+            folded_in = sc.get(FOLDED.get(role, ""), {})
+            base = sc.get("transplant_d1", {})
+
+            def used(t):
+                """A prediction was run with this donor."""
+                return t in folded_in
+
+            skip = [t for t in sorted(don) if not used(t)]
+            if skip:
+                note(f"    {role}: dropped {len(skip)} donor(s) never used: {skip}")
             for t in sorted(don):
+                if not used(t):
+                    continue
                 d = don[t]
                 db, acc = parse_donor(d)
                 fid, aln, ev, src = hit_fields(tables, t, d)
@@ -237,6 +278,9 @@ for C in COHORTS:
                 })
                 n += 1
     note(f"  wrote    {dp}  ({n} target-donor pairs)")
+    for role in reg_data:
+        tot = len(reg_data[role][0])
+        note(f"    {role:14} selected {tot:4}")
     uniq = len({(r, d) for r, (dd, _, _) in reg_data.items() for d in dd.values()})
     note(f"  distinct donors across roles: "
          f"{len({d for _, (dd, _, _) in reg_data.items() for d in dd.values()})}")
