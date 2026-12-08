@@ -145,7 +145,7 @@ by = collections.defaultdict(list)
 for r in DV: by[r["role"]].append(r)
 chk("roles present", sorted(by), ["bfvd_d1", "swissprot_d1", "swissprot_d2"])
 chk("swissprot_d1 rows", len(by["swissprot_d1"]), 37)
-print(f"  note  swissprot_d2 rows: {len(by['swissprot_d2'])}")
+chk("swissprot_d2 rows", len(by["swissprot_d2"]), 35)
 chk("bfvd_d1 rows", len(by["bfvd_d1"]), 31)
 v1 = by["swissprot_d1"]
 chk("d1 median target-donor TM", m(col(v1, "target_donor_tm")), 0.466)

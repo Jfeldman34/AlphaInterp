@@ -48,7 +48,6 @@ target_id,pdb_id,chain,role,selection_criterion,donor_database,donor_id,uniprot_
 7YEQ,7YEQ,,swissprot_d2,fident,AFDB,AF-Q9UUG0-F1-model_v6,Q9UUG0,0.138,123,7.234E-01,88,,12412,,donors_viral37.tsv.raw.tsv
 7YPE,7YPE,,swissprot_d2,fident,AFDB,AF-P53358-F1-model_v6,P53358,0.148,282,4.119E-17,239,,9514,,donors_viral37.tsv.raw.tsv
 7Z05,7Z05,,swissprot_d2,fident,AFDB,AF-Q9K2B6-F1-model_v6,Q9K2B6,0.145,248,2.914E-07,173,,17751,,donors_viral37.tsv.raw.tsv
-7ZU3,7ZU3,,swissprot_d2,fident,AFDB,AF-C0R1Q2-F1-model_v6,C0R1Q2,0.093,139,1.443E+00,97,,15849,,donors_viral37.tsv.raw.tsv
 7ZUA,7ZUA,,swissprot_d2,fident,AFDB,AF-Q6DC39-F1-model_v6,Q6DC39,0.138,144,2.107E-01,100,,6722,,donors_viral37.tsv.raw.tsv
 8B8A,8B8A,,swissprot_d2,fident,AFDB,AF-A6QPF8-F1-model_v6,A6QPF8,0.185,81,8.163E+00,76,,2101,,donors_viral37.tsv.raw.tsv
 8BCL,8BCL,,swissprot_d2,fident,AFDB,AF-Q9PWG3-F1-model_v6,Q9PWG3,0.175,182,2.150E-01,145,,1546,,donors_viral37.tsv.raw.tsv
@@ -72,7 +71,6 @@ target_id,pdb_id,chain,role,selection_criterion,donor_database,donor_id,uniprot_
 9PQF,9PQF,,swissprot_d2,fident,AFDB,AF-P19071-F1-model_v6,P19071,0.146,130,6.853E-03,87,,1164,,donors_viral37.tsv.raw.tsv
 9Q2G,9Q2G,,swissprot_d2,fident,AFDB,AF-P0DTK9-F1-model_v6,P0DTK9,0.189,158,2.749E-04,137,,6754,,donors_viral37.tsv.raw.tsv
 9WIW,9WIW,,swissprot_d2,fident,AFDB,AF-Q5AJ82-F1-model_v6,Q5AJ82,0.148,108,3.379E+00,81,,7285,,donors_viral37.tsv.raw.tsv
-9XPC,9XPC,,swissprot_d2,fident,AFDB,AF-P36074-F1-model_v6,P36074,0.061,114,3.508E+00,78,,1,,donors_viral37.tsv.raw.tsv
 7ADS,7ADS,,bfvd_d1,fident,BFVD,A0A516LMW9,A0A516LMW9,0.197,162,3.601E+00,126,,21,0.3646,donors_viral37_bfvd.tsv.raw.tsv
 7E8R,7E8R,,bfvd_d1,fident,BFVD,A0A7U3HSR9,A0A7U3HSR9,0.133,411,3.907E-06,297,,207,0.4657,donors_viral37_bfvd.tsv.raw.tsv
 7FAV,7FAV,,bfvd_d1,fident,BFVD,A0A089G3U4,A0A089G3U4,0.118,143,8.852E+00,104,,937,0.1775,donors_viral37_bfvd.tsv.raw.tsv

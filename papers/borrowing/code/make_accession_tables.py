@@ -168,6 +168,11 @@ COHORTS = [
          keep_without_donor=True),   # the all-94 no-MSA median is a reported result
 ]
 
+# Donors excluded by hand. These two viral second donors were folded but contributed
+# nothing -- 7ZU3's donor had no alignment file and 9XPC's returned a query-only
+# alignment -- so the paper's second-donor test runs on 35 of the 37, not 37.
+EXCLUDE = {("viral", "swissprot_d2"): {"7ZU3", "9XPC"}}
+
 # the designed cohort has a second register written at build time; cross-check it
 CROSSCHECK = ("designed", "designed_proteins/features_transplant94/register_gapped_full.tsv")
 
@@ -247,9 +252,11 @@ for C in COHORTS:
             folded_in = sc.get(FOLDED.get(role, ""), {})
             base = sc.get("transplant_d1", {})
 
+            dropped_by_hand = EXCLUDE.get((name, role), set())
+
             def used(t):
-                """A prediction was run with this donor."""
-                return t in folded_in
+                """A prediction was run with this donor, and it contributed."""
+                return t in folded_in and t.split("_")[0] not in dropped_by_hand
 
             skip = [t for t in sorted(don) if not used(t)]
             if skip:
