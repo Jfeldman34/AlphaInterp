@@ -65,19 +65,6 @@ sequence. Foldseek then searches a structure database for suitable donors,
 and the resulting alignment determines how the donor's MSA is mapped onto
 the target.
 
-Across 351 proteins deposited after the training cutoff, each representing
-a distinct fold, 330 had a donor with no more than 20% sequence identity.
-Median TM-scores against experimental structures were:
-
-| Input | Median TM-score |
-|---|---:|
-| No MSA | 0.370 |
-| One donor's MSA | 0.580 |
-| Two donors' MSAs | 0.708 |
-| Target's own MSA | 0.871 |
-
-The improvement depends primarily on how much structural organization the
-donor shares with the target.
 
 ## Repository Contents
 
